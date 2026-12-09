@@ -3,7 +3,7 @@
 - Họ tên: Phạm Ngọc Long
 - MSSV: 2A202604111
 - Nhánh chính: ROBOT
-- Dùng AI thế nào (nếu có): Dùng AI để lập trình
+- Dùng AI thế nào (nếu có): Dùng AI để lập trình và viết báo cáo
 
 ## 1. TODO
 
