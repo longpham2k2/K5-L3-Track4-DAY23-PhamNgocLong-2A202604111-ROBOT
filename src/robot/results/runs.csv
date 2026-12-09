@@ -7,3 +7,11 @@ time,command,solution_sha,outcome
 2026-12-09T11:52:51+07:00,C,0cf38e0e04b4,ok; lần 1; chọn n_init 1 · max_age 30
 2026-12-09T11:54:10+07:00,diagnose tuning,0cf38e0e04b4,ok; cấu hình C
 2026-12-09T11:54:21+07:00,view tuning0,0cf38e0e04b4,ok
+2026-12-09T12:04:08+07:00,predict D,0cf38e0e04b4,ok
+2026-12-09T12:10:07+07:00,D,f0325a9704b0,ok; tuning; reid-100
+2026-12-09T12:12:48+07:00,predict D,f0325a9704b0,ok; bổ sung
+2026-12-09T12:13:40+07:00,D,f0325a9704b0,ok; tuning; coast-2
+2026-12-09T12:18:59+07:00,D,f0325a9704b0,ok; tuning; coast-2-fix
+2026-12-09T12:19:50+07:00,predict D,f0325a9704b0,ok; bổ sung
+2026-12-09T12:20:02+07:00,D,f0325a9704b0,ok; tuning; q-12
+2026-12-09T12:21:46+07:00,D --final,f0325a9704b0,ok; reid-100

@@ -298,6 +298,15 @@ def reid_lookup(gallery, det_emb, max_dist=0.15):
     Cảnh báo: hai người mặc giống nhau sẽ bị nhận nhầm. Đo cả IDSW lẫn HOTA trước khi kết luận.
     """
     # >>> BONUS
-    # Viết lời giải của bạn ở đây.
-    raise NotImplementedError("BONUS (không bắt buộc)")
+    if not gallery:
+        return None
+    d_emb = np.asarray(det_emb, dtype=float)
+    best_id = None
+    best_dist = float("inf")
+    for track_id, emb in gallery:
+        dist = 1.0 - float(np.dot(np.asarray(emb, dtype=float), d_emb))
+        if dist < best_dist:
+            best_dist = dist
+            best_id = track_id
+    return best_id if best_dist <= max_dist else None
     # <<< BONUS

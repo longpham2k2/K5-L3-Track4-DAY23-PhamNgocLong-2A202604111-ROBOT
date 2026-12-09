@@ -7,7 +7,7 @@
 
 ## 1. TODO
 
-Kết quả `python -m pytest -q tests` (dán dòng cuối): `26 passed, 1 skipped in 0.54s`
+Kết quả `python -m pytest -q tests` (dán dòng cuối): `27 passed in 0.50s`
 
 Một TODO bạn thấy khó nhất, và lỗi đầu tiên bạn mắc ở đó (1–3 câu): TODO 5 (`lifecycle_step`) và TODO 6 (`two_stage_associate`) là dễ nhầm nhất về chi tiết cài đặt và ánh xạ chỉ số. Lỗi đầu tiên mình mắc ở TODO 5 là `AttributeError: 'dict' object has no attribute 'hits'` vì nhầm `track` là object nên truy cập `track.hits` thay vì khóa từ điển `track["hits"]`.
 
@@ -66,21 +66,28 @@ Bảng `diagnose` (tổng 4 seed tuning, các cột swap_0gap / gap_2_29 / reent
 
 ## 6. Thí nghiệm D (mở)
 
-- Giả thuyết (chép `predictions.D.text`): <!-- điền -->
-- Các lần thử trên tuning (nhãn, thay đổi, HOTA tuning) và vì sao chọn nhãn đã `--final`: <!-- điền -->
-- Thay đổi (nội dung tệp JSON): <!-- điền -->
+- Giả thuyết (chép `predictions.D.text`): Giả thuyết: trên cả normal và dense, bật reid_memory=100 (reid_dist=0.15) sẽ giảm IDSW và tăng IDF1, HOTA so với C-chosen vì diagnose cho thấy 160/384 lần đổi ID thuộc nhóm reentry_30plus (ra khỏi khung >3s khi robot quay rồi quay lại); tuy nhiên có thể gây nhầm ID nhẹ ở các cặp lookalike (người mặc giống nhau).
+- Các lần thử trên tuning (nhãn, thay đổi, HOTA tuning) và vì sao chọn nhãn đã `--final`:
+  - `reid-100` (`configs/D.json`: `reid_memory=100, reid_dist=0.15`): `HOTA` = 0.4443 (`normal`), 0.3732 (`dense`). *(Lượt `coast-2` đầu tiên chạy nhầm bằng `configs/D.json` nên trùng kết quả `reid-100`.)*
+  - `coast-2-fix` (`configs/D-coast.json`: `output_coast=2`): `HOTA` = 0.4146 (`normal`), 0.3604 (`dense`).
+  - `q-12` (`configs/D-q12.json`: `q=1.2`): `HOTA` = 0.4290 (`normal`), 0.3673 (`dense`).
+  - Chọn **`reid-100`** để `--final` vì đạt `HOTA` (và `IDF1`: 0.5084 `normal`, 0.4237 `dense`) cao nhất trên cả hai mật độ, đánh trúng nhóm lỗi `reentry_30plus` (160/384) từ `diagnose`, và giữ đúng 1 thay đổi chính khớp với giả thuyết ban đầu.
+- Thay đổi (nội dung tệp JSON `configs/D.json`): `{"reid_dist": 0.15, "reid_memory": 100}`
 
 | | HOTA tuning normal | HOTA tuning dense | HOTA eval normal | HOTA eval dense | IDSW eval normal |
 |---|---:|---:|---:|---:|---:|
-| C-chosen | | | | | |
-| của bạn (nhãn đã `--final`) | | | | | |
+| C-chosen | 0.3979 | 0.3418 | 0.3696 | 0.3332 | 98.50 |
+| của bạn (`reid-100`) | 0.4443 | 0.3732 | 0.4124 | 0.3828 | 79.00 |
 
-- Kết luận và cơ chế (kể cả khi không cải thiện): <!-- điền -->
+- Kết luận và cơ chế (kể cả khi không cải thiện): Giả thuyết **đúng hoàn toàn** trên cả tập `eval`: `reid-100` giúp `HOTA` tăng **+0.0428** trên `normal` (0.3696 → 0.4124) và **+0.0496** trên `dense` (0.3332 → 0.3828); `IDF1` tăng mạnh (0.4013 → 0.4787 trên `normal`, 0.3701 → 0.4588 trên `dense`); `IDSW` giảm từ 98.50 xuống 79.00 (`normal`) và từ 158.50 xuống 134.00 (`dense`), đồng thời `n_tracks` giảm từ 106.75 xuống 71.00 (`normal`). Cơ chế: việc lưu đặc trưng EMA của track `confirmed` đã xóa tối đa 100 khung giúp nối lại đúng ID cũ khi người đi ra khỏi khung lúc robot quay rồi quay lại (`reentry_30plus`).
 
 ## 7. Metric
 
-Một chỗ trong số của bạn mà MOTA và IDF1 (hoặc HOTA) kể hai câu chuyện khác nhau, và vì sao: <!-- điền -->
+Một chỗ trong số của bạn mà MOTA và IDF1 (hoặc HOTA) kể hai câu chuyện khác nhau, và vì sao: Ở thí nghiệm D (`reid-100` so với `C-chosen` trên `eval, normal, trung bình 4 seed`), **`MOTA` gần như đứng yên** (chỉ tăng +0.0041, từ 0.6543 lên 0.6584), trong khi **`IDF1` tăng vọt +0.0774** (0.4013 → 0.4787) và **`HOTA` tăng +0.0428** (0.3696 → 0.4124, nhờ `AssA` tăng 0.2370 → 0.2952). Nguyên nhân: `MOTA = 1 - (FN + FP + IDSW) / GT` bị chi phối bởi `FN` (1544.25) và `FP` (18.0) không đổi, mỗi lần nối lại được một quỹ đạo chỉ bớt 1 đơn vị `IDSW` (98.5 → 79.0) trên tổng `GT = 4788.25`; ngược lại, `IDF1` và `AssA`/`HOTA` đánh giá việc **giữ xuyên suốt một ID cho cả quỹ đạo** trước và sau quãng mất dấu dài nên phản ánh rõ lợi ích của Re-ID. (Tương tự trên `tuning, normal`, `coast-2-fix` đạt `MOTA` cao nhất 0.6967 nhờ giảm `FN` xuống 1122.75, nhưng `HOTA` chỉ 0.4146 — thấp hơn `reid-100` 0.4443 — do `FP` tăng gấp 20 lần từ 8.25 lên 164.75.)
 
 ## 8. Bonus (không bắt buộc) · Re-ID dài hạn (reid_lookup)
 
-<!-- xoá mục này nếu không làm -->
+- Hàm `reid_lookup` đã qua kiểm thử `pytest` (27/27 passed). Khi bật `reid_memory = 100` (`reid_dist = 0.15`) trong D trên tập `eval`:
+  - `normal`: `IDSW` giảm 98.50 → 79.00, `IDF1` tăng 0.4013 → 0.4787, `HOTA` tăng 0.3696 → 0.4124.
+  - `dense`: `IDSW` giảm 158.50 → 134.00, `IDF1` tăng 0.3701 → 0.4588, `HOTA` tăng 0.3332 → 0.3828.
+- Tác dụng phụ với trường hợp hai người mặc giống nhau (`lookalike`, chiếm 40/384 lỗi ở `diagnose`): khi hai người mặc giống nhau, vector đặc trưng ngoại hình có khoảng cách $1 - \cos$ nhỏ hơn ngưỡng `reid_dist = 0.15`, dẫn đến track mới của người này có thể nhận nhầm ID cũ của người kia trong gallery. Điều này thể hiện qua việc `AssPr` (độ chính xác liên kết) giảm nhẹ từ 0.8130 xuống 0.7679 trên `eval, normal` (và 0.8150 → 0.7909 trên `eval, dense`), dù `AssRe` tăng mạnh (0.2471 → 0.3201 trên `normal`) giúp tổng thể `HOTA` và `IDF1` vẫn tăng rõ rệt.
