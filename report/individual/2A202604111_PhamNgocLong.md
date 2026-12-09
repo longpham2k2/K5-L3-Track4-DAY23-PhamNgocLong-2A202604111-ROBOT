@@ -26,30 +26,43 @@ Một TODO bạn thấy khó nhất, và lỗi đầu tiên bạn mắc ở đó
 
 ## 3. Liên kết · thí nghiệm B
 
-**Dự đoán ban đầu** (chép nguyên văn `predictions.B.text`): <!-- điền -->
+**Dự đoán ban đầu** (chép nguyên văn `predictions.B.text`): Tôi đoán trên cả tập normal và dense, bậc + CMC và + ReID + CMC sẽ tăng HOTA và IDF1 nhiều nhất vì khi robot quay toàn bộ ảnh trượt ngang làm rớt cổng IoU hàng loạt, CMC khôi phục vị trí box dự đoán còn ReID giải quyết lúc hai người cắt nhau; Hungarian chỉ hơn greedy rất ít do sau gate IoU mỗi hàng ít ứng viên, và trên dense tác dụng của ByteTrack + ReID sẽ rõ hơn.
 
 | bậc | HOTA eval normal | IDF1 | IDSW | HOTA eval dense |
 |---|---:|---:|---:|---:|
-| <!-- điền mọi bậc từ results.json → B.eval_means --> | | | | |
+| IoU · greedy · 1 tầng | 0.3001 | 0.3586 | 110.00 | 0.2610 |
+| IoU · Hungarian · 1 tầng | 0.3001 | 0.3572 | 108.25 | 0.2617 |
+| + ByteTrack 2 tầng | 0.3068 | 0.3615 | 109.50 | 0.2821 |
+| + ngoại hình (ReID) | 0.3108 | 0.3673 | 102.50 | 0.2838 |
+| + bù chuyển động camera | 0.3472 | 0.3863 | 97.75 | 0.3134 |
+| + ReID + CMC | 0.3535 | 0.3973 | 88.25 | 0.3180 |
 
-- Bậc tăng HOTA nhiều nhất và cơ chế: <!-- điền -->
-- Hungarian so với greedy: chênh bao nhiêu, và vì sao chỉ chừng đó (gợi ý: sau gate, mỗi hàng còn bao nhiêu ứng viên?): <!-- điền -->
-- `dense` có đổi kết luận không: <!-- điền -->
+- Bậc tăng HOTA nhiều nhất và cơ chế: **Bù chuyển động camera (CMC)** là bậc tăng HOTA nhiều nhất (trên `eval, normal, trung bình 4 seed`, từ `+ ByteTrack 2 tầng` 0.3068 lên `+ bù chuyển động camera` 0.3472, tăng **+0.0404**; và khi kết hợp `+ ReID + CMC` đạt **0.3535**, tăng +0.0427 so với `+ ngoại hình (ReID)`). Cơ chế: khi robot quay, toàn bộ ảnh trượt ngang khiến box dự đoán bởi KF lệch khỏi người thật và rớt cổng `IoU >= 0.2` hàng loạt; `cmc_warp` dời tâm box theo homography `Hmat`, giữ lại được các cặp ghép đúng nên cả `DetA` (0.4671 → 0.5425) và `AssA` (0.2024 → 0.2235) đều tăng mạnh.
+- Hungarian so với greedy: chênh bao nhiêu, và vì sao chỉ chừng đó (gợi ý: sau gate, mỗi hàng còn bao nhiêu ứng viên?): Trên `eval, normal`, HOTA của Hungarian và greedy bằng nhau (`0.3001` vs `0.3001`, IDSW giảm nhẹ `108.25` vs `110.00`); trên `eval, dense`, Hungarian chỉ hơn **+0.0007** (`0.2617` vs `0.2610`, IDSW `182.00` vs `186.25`). Nguyên nhân: sau cổng `IoU >= 0.2`, phần lớn mỗi hàng chỉ còn 0 hoặc 1 ứng viên hợp lệ, ít xảy ra xung đột nhiều-nhiều nên ghép toàn cục (Hungarian) và tham lam (greedy) cho kết quả gần như giống nhau.
+- `dense` có đổi kết luận không: **Không đổi kết luận chính** — `+ ReID + CMC` vẫn đạt HOTA cao nhất (`0.3180`, IDF1 `0.3689`, IDSW `136.75` trên `eval, dense`) và **CMC** vẫn là bậc tăng mạnh nhất (+0.0313 HOTA từ 0.2821 lên 0.3134). Điểm khác biệt đúng như dự đoán là trên `dense`, **+ ByteTrack 2 tầng** đóng góp rõ rệt hơn hẳn (`+0.0204` HOTA từ 0.2617 lên 0.2821, so với chỉ `+0.0067` trên `normal`) do đông người gây che khuất một phần nhiều hơn, tạo nhiều detection điểm thấp có ích ở tầng hai.
 
 ## 4. Vòng đời · thí nghiệm C
 
-**Dự đoán ban đầu** (chép nguyên văn `predictions.C.text`): <!-- điền -->
+**Dự đoán ban đầu** (chép nguyên văn `predictions.C.text`): Tôi đoán trên tập normal, cấu hình tối ưu HOTA sẽ có max_age dài (30 hoặc 60) và n_init vừa hoặc nhỏ (1 hoặc 3) vì max_age dài giúp giữ ID qua các quãng bị cột/người che (giảm IDSW, tăng IDF1) trong khi max_age=5 sẽ xóa track quá sớm; n_init=1 giảm FN đầu đoạn nhưng làm tăng FP do nhiễu thoáng qua.
 
-- Cấu hình chọn, FP và IDSW so với mặc định (eval): <!-- điền -->
-- Đánh đổi bạn thấy (n_init nhỏ thì ..., max_age dài thì ...): <!-- điền -->
+- Cấu hình chọn, FP và IDSW so với mặc định (eval): Cấu hình chọn trên tuning là `n_init 1 · max_age 30` (HOTA tuning `0.3979` vs mặc định `0.3833`). Trên `eval, normal, trung bình 4 seed`: cấu hình chọn đạt `HOTA` = 0.3696, `FP` = 18.0, `IDSW` = 98.5 (`FN` = 1544.25, `IDF1` = 0.4013, `MOTA` = 0.6543), so với mặc định `n_init 3 · max_age 30` có `HOTA` = 0.3535, `FP` = 3.5, `IDSW` = 88.25 (`FN` = 1763.75). Như vậy `FP` tăng (+14.5) và `IDSW` tăng (+10.25), nhưng `FN` giảm mạnh (−219.5) nên `HOTA` vẫn tăng +0.0161 (đúng với dự đoán).
+- Đánh đổi bạn thấy (n_init nhỏ thì ..., max_age dài thì ...): `n_init` nhỏ (`1` so với `3` hoặc `5`) xác nhận track ngay ở khung đầu nên giảm mạnh `FN` đầu quỹ đạo, nhưng làm `FP` tăng (3.5 → 18.0 trên eval) và `IDSW` tăng nhẹ vì detection nhiễu/chớp nhoáng cũng thành track confirmed. `max_age` dài (`30` so với `5` trên tuning ở `n_init=1`) giữ được track qua các quãng bị che nên giảm `IDSW` (102.25 → 91.75) và tăng `IDF1` (0.4010 → 0.4196); nhưng kéo dài lên `60` thì `HOTA` hơi giảm (0.3979 → 0.3944) do track mất dấu quá lâu dễ bị trôi và ghép nhầm.
 
 ## 5. Lỗi còn lại · diagnose và trình xem
 
-Bảng `diagnose` (tổng 4 seed tuning, các cột swap_0gap / gap_2_29 / reentry_30plus / while_turning / lookalike): <!-- điền -->
+Bảng `diagnose` (tổng 4 seed tuning, các cột swap_0gap / gap_2_29 / reentry_30plus / while_turning / lookalike):
 
-- Loại đổi ID nhiều nhất và giải thích: <!-- điền -->
-- Một ví dụ cụ thể (seed, giây, ID cũ → ID mới) xem trong trình xem, kèm ảnh nếu có: <!-- điền -->
-- Tracker cần thêm thông tin gì để sửa lỗi này (không cần cài đặt): <!-- điền -->
+| seed | id_changes | swap_0gap | gap_2_29 | reentry_30plus | while_turning | lookalike |
+|---|---:|---:|---:|---:|---:|---:|
+| 585445 | 133 | 9 | 69 | 55 | 75 | 20 |
+| 243975 | 89 | 8 | 46 | 35 | 51 | 8 |
+| 779871 | 69 | 4 | 39 | 26 | 36 | 2 |
+| 654282 | 93 | 6 | 43 | 44 | 58 | 10 |
+| **Tổng (4 seed)** | **384** | **27** | **197** | **160** | **220** | **40** |
+
+- Loại đổi ID nhiều nhất và giải thích: Nhóm khoảng mất dấu nhiều nhất là **`gap_2_29`** (**197 / 384** lần, chiếm 51.3%), theo sau là **`reentry_30plus`** (**160 / 384** lần, 41.7%), còn `swap_0gap` chỉ có 27 lần (7.0%). Cờ ngữ cảnh đi kèm nhiều nhất là **`while_turning`** (**220 / 384** lần, 57.3%), còn `lookalike` là 40 lần (10.4%). Giải thích: khi người bị cột/người khác che trong 0.2–2.9 s (`gap_2_29`) hoặc robot quay nhanh (`while_turning`), vận tốc dự đoán của KF và xấp xỉ chỉ dời tâm của `cmc_warp` vẫn tạo sai lệch vị trí đủ để rớt cổng `IoU >= 0.2`; còn với `reentry_30plus`, người ra khỏi khung hình quá `max_age = 30` khung (3 s) thì track cũ bị xóa nên khi quay lại bị cấp ID mới.
+- Một ví dụ cụ thể (seed, giây, ID cũ → ID mới) xem trong trình xem, kèm ảnh nếu có: `seed = 585445`, giây **`t = 8.9 s`** (cảnh `normal`), người `person = 11` đổi từ **ID `2` → ID `31`** sau khoảng mất dấu `gap_frames = 15` khung trong lúc robot đang quay (`turning = True`, `lookalike = False`).
+- Tracker cần thêm thông tin gì để sửa lỗi này (không cần cài đặt): (1) Với `reentry_30plus`, cần **bộ nhớ ngoại hình dài hạn (Re-ID gallery)** để giữ đặc trưng của các track `confirmed` đã xóa và nhận lại ID cũ khi người đó quay vào khung hình; (2) Với `gap_2_29` khi `while_turning`, cần **CMC đầy đủ hơn** (cập nhật cả kích thước box và ma trận hiệp phương sai $P$, hoặc kết hợp Re-ID khi IoU bị trôi do quay).
 
 ## 6. Thí nghiệm D (mở)
 
